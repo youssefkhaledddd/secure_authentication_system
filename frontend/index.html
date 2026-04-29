@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecureAuth — Authentication System</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --surface: #111318;
+      --surface2: #1a1d24;
+      --border: #2a2d36;
+      --accent: #00d4aa;
+      --accent2: #7c6ff7;
+      --danger: #ff4757;
+      --warning: #ffa502;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --admin-color: #ff6b9d;
+      --manager-color: #ffa502;
+      --user-color: #00d4aa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background grid ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── PAGES ── */
+    .page { display: none; min-height: 100vh; position: relative; z-index: 1; }
+    .page.active { display: flex; }
+
+    /* ── AUTH PAGES (register/login/2fa) ── */
+    .auth-page {
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 0 60px rgba(0,212,170,0.05);
+      animation: fadeUp 0.4s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .auth-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+    }
+    .auth-logo .icon {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+    }
+    .auth-logo span {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: var(--accent);
+    }
+
+    .auth-title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .auth-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 1.8rem;
+    }
+
+    /* ── FORM ELEMENTS ── */
+    .form-group { margin-bottom: 1rem; }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+    input, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 0.9rem;
+      padding: 0.7rem 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    select option { background: var(--surface2); }
+
+    .btn {
+      width: 100%;
+      padding: 0.8rem;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 0.5rem;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #0a0c10;
+    }
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .auth-switch {
+      text-align: center;
+      margin-top: 1.2rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .auth-switch a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ── ALERT ── */
+    .alert {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .alert.show { display: block; }
+    .alert-error { background: rgba(255,71,87,0.12); border: 1px solid rgba(255,71,87,0.3); color: #ff6b7a; }
+    .alert-success { background: rgba(0,212,170,0.12); border: 1px solid rgba(0,212,170,0.3); color: var(--accent); }
+    .alert-info { background: rgba(124,111,247,0.12); border: 1px solid rgba(124,111,247,0.3); color: #9d94f5; }
+
+    /* ── QR CODE PAGE ── */
+    .qr-container {
+      text-align: center;
+      margin: 1.2rem 0;
+    }
+    .qr-container img {
+      border: 4px solid var(--accent);
+      border-radius: 12px;
+      max-width: 200px;
+    }
+    .manual-key {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      word-break: break-all;
+      margin-top: 0.8rem;
+      text-align: center;
+    }
+
+    /* ── 2FA CODE INPUT ── */
+    .code-inputs {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      margin: 1rem 0;
+    }
+    .code-inputs input {
+      width: 46px;
+      height: 56px;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      padding: 0;
+      border-radius: 10px;
+    }
+
+    /* ── APP LAYOUT (post-login) ── */
+    .app-page { flex-direction: column; }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-brand {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 1rem;
+    }
+    .topbar-user {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .role-badge {
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .role-admin  { background: rgba(255,107,157,0.15); color: var(--admin-color); border: 1px solid rgba(255,107,157,0.3); }
+    .role-manager{ background: rgba(255,165,2,0.15);   color: var(--warning);     border: 1px solid rgba(255,165,2,0.3); }
+    .role-user   { background: rgba(0,212,170,0.15);   color: var(--accent);      border: 1px solid rgba(0,212,170,0.3); }
+
+    .btn-logout {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.35rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-family: 'Sora', sans-serif;
+      transition: all 0.2s;
+    }
+    .btn-logout:hover { border-color: var(--danger); color: var(--danger); }
+
+    .app-body {
+      display: flex;
+      flex: 1;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 220px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 1rem;
+      flex-shrink: 0;
+    }
+    .nav-section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      padding: 0 0.75rem;
+      margin-bottom: 0.5rem;
+      margin-top: 1rem;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--muted);
+      transition: all 0.15s;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active { background: rgba(0,212,170,0.1); color: var(--accent); }
+    .nav-item .nav-icon { font-size: 1rem; width: 18px; text-align: center; }
+
+    /* ── MAIN CONTENT ── */
+    .main-content {
+      flex: 1;
+      padding: 2rem;
+      overflow-y: auto;
+    }
+
+    .content-panel { display: none; }
+    .content-panel.active { display: block; animation: fadeUp 0.3s ease; }
+
+    .panel-header {
+      margin-bottom: 2rem;
+    }
+    .panel-header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+    .panel-header p { color: var(--muted); font-size: 0.9rem; }
+
+    /* ── CARDS GRID ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.3rem;
+    }
+    .stat-card .stat-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    .stat-card .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── TOKEN DISPLAY ── */
+    .token-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--accent);
+      word-break: break-all;
+      line-height: 1.6;
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-family: 'Sora', sans-serif;
+    }
+    .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+    /* ── USERS TABLE ── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      background: var(--surface2);
+      padding: 0.8rem 1rem;
+      text-align: left;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    td {
+      padding: 0.75rem 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    tr:hover td { background: var(--surface2); }
+
+    /* ── PROFILE CARD ── */
+    .profile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      max-width: 500px;
+    }
+    .profile-avatar {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 1.2rem;
+    }
+    .profile-field {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 1rem;
+    }
+    .profile-field .field-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      margin-bottom: 0.2rem;
+    }
+    .profile-field .field-value {
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    /* ── ACCESS DENIED ── */
+    .access-denied {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 60vh;
+      text-align: center;
+      gap: 1rem;
+    }
+    .access-denied .big-icon { font-size: 4rem; }
+    .access-denied h2 { font-size: 1.4rem; font-weight: 700; color: var(--danger); }
+    .access-denied p { color: var(--muted); max-width: 320px; font-size: 0.9rem; }
+
+    /* ── LOADING SPINNER ── */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      .sidebar { display: none; }
+      .auth-card { padding: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     PAGE 1: REGISTER
+════════════════════════════════════════════════ -->
+<div class="page auth-page active" id="page-register">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="icon">🔐</div>
+      <span>SecureAuth</span>
+    </div>
+    <h2 class="auth-title">Create Account</h2>
+    <p class="auth-sub">Register and set up two-factor authentication</p>
+
+    <div class="alert alert-error" id="reg-error"></div>
+    <div class="alert alert-success" id="reg-success"></div>
+
+    <div class="form-group">
+      <label>Full Name</label>
+      <input type="text" id="reg-name" placeholder="John Doe" />
+    </div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="reg-email" placeholder="john@example.com" />
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="reg-username" placeholder="johndoe" />
+    </div>
+    <div class="form-group">
+      <label>Password (min. 8 chars)</label>
+      <input type="password" id="reg-password" placeholder="••••••••" />
+    </div>
+    <div class="form-group">
+      <label>Role</label>
+      <select id="reg-role">
+        <option value="user">👤 User</option>
+        <option value="manager">📋 Manager</option>
+        <option value="admin">👑 Admin</option>
+      </select>
+    </div>
+
+    <button class="btn btn-primary" id="reg-btn" onclick="doRegister()">
+      Register &amp; Get QR Code
+    </button>
+    <div class="auth-switch">
+      Already have an account? <a onclick="showPage('page-login')">Login</a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     PAGE 2: QR CODE (after register)
+════════════════════════════════════════════════ -->
+<div class="page auth-page" id="page-qr">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="icon">📱</div>
+      <span>SecureAuth</span>
+    </div>
+    <h2 class="auth-title">Scan QR Code</h2>
+    <p class="auth-sub">Open Google Authenticator, Microsoft Authenticator, or Authy and scan this code</p>
+
+    <div class="qr-container">
+      <img id="qr-image" src="" alt="QR Code" />
+    </div>
+    <p style="text-align:center;font-size:0.82rem;color:var(--muted);margin-bottom:0.5rem;">
+      Or enter this key manually:
+    </p>
+    <div class="manual-key" id="manual-key"></div>
+
+    <button class="btn btn-primary" style="margin-top:1.5rem" onclick="showPage('page-login')">
+      ✅ I've scanned it — Go to Login
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     PAGE 3: LOGIN
+════════════════════════════════════════════════ -->
+<div class="page auth-page" id="page-login">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="icon">🔐</div>
+      <span>SecureAuth</span>
+    </div>
+    <h2 class="auth-title">Welcome Back</h2>
+    <p class="auth-sub">Step 1 of 2 — enter your credentials</p>
+
+    <div class="alert alert-error" id="login-error"></div>
+
+    <div class="form-group">
+      <label>Email or Username</label>
+      <input type="text" id="login-id" placeholder="john@example.com or johndoe" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" />
+    </div>
+
+    <button class="btn btn-primary" id="login-btn" onclick="doLogin()">
+      Continue to 2FA →
+    </button>
+    <div class="auth-switch">
+      No account? <a onclick="showPage('page-register')">Register</a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     PAGE 4: 2FA VERIFY
+════════════════════════════════════════════════ -->
+<div class="page auth-page" id="page-2fa">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="icon">🛡️</div>
+      <span>SecureAuth</span>
+    </div>
+    <h2 class="auth-title">Two-Factor Auth</h2>
+    <p class="auth-sub">Step 2 of 2 — enter the 6-digit code from your authenticator app</p>
+
+    <div class="alert alert-error" id="tfa-error"></div>
+
+    <div class="code-inputs">
+      <input type="text" maxlength="1" class="code-digit" id="d0" oninput="nextDigit(0)" />
+      <input type="text" maxlength="1" class="code-digit" id="d1" oninput="nextDigit(1)" />
+      <input type="text" maxlength="1" class="code-digit" id="d2" oninput="nextDigit(2)" />
+      <input type="text" maxlength="1" class="code-digit" id="d3" oninput="nextDigit(3)" />
+      <input type="text" maxlength="1" class="code-digit" id="d4" oninput="nextDigit(4)" />
+      <input type="text" maxlength="1" class="code-digit" id="d5" oninput="nextDigit(5)" onkeydown="if(event.key==='Enter')do2FA()" />
+    </div>
+
+    <button class="btn btn-primary" id="tfa-btn" onclick="do2FA()">
+      Verify &amp; Login
+    </button>
+    <button class="btn btn-ghost" style="margin-top:0.5rem" onclick="showPage('page-login')">
+      ← Back
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     PAGE 5: APP (all protected pages)
+════════════════════════════════════════════════ -->
+<div class="page app-page" id="page-app">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-brand">🔐 SecureAuth</div>
+    <div class="topbar-user">
+      <span id="top-name" style="font-size:0.88rem;color:var(--muted)"></span>
+      <span class="role-badge" id="top-role-badge"></span>
+      <button class="btn-logout" onclick="doLogout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="nav-section-label">General</div>
+      <div class="nav-item active" onclick="switchPanel('panel-dashboard')" id="nav-dashboard">
+        <span class="nav-icon">🏠</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="switchPanel('panel-token')" id="nav-token">
+        <span class="nav-icon">🎟️</span> My Token
+      </div>
+
+      <div class="nav-section-label">Role Areas</div>
+      <div class="nav-item" onclick="switchPanel('panel-admin')" id="nav-admin">
+        <span class="nav-icon">👑</span> Admin
+      </div>
+      <div class="nav-item" onclick="switchPanel('panel-manager')" id="nav-manager">
+        <span class="nav-icon">📋</span> Manager
+      </div>
+      <div class="nav-item" onclick="switchPanel('panel-profile')" id="nav-profile">
+        <span class="nav-icon">👤</span> Profile
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+
+      <!-- DASHBOARD -->
+      <div class="content-panel active" id="panel-dashboard">
+        <div class="panel-header">
+          <h1>Dashboard</h1>
+          <p>Welcome back! You are authenticated with password + 2FA.</p>
+        </div>
+        <div class="cards-grid">
+          <div class="stat-card">
+            <div class="stat-label">Logged in as</div>
+            <div class="stat-value" id="dash-name" style="font-size:1.3rem;"></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Your Role</div>
+            <div class="stat-value" id="dash-role" style="font-size:1.3rem;"></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Auth Method</div>
+            <div class="stat-value" style="font-size:1rem;color:var(--accent)">Password + 2FA + JWT</div>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.5rem;">
+          <p style="color:var(--muted);font-size:0.88rem;line-height:1.7;">
+            ✅ Your identity has been verified with <strong style="color:var(--text)">bcrypt password hashing</strong> and
+            <strong style="color:var(--text)">TOTP two-factor authentication</strong>.<br>
+            All further API calls use your <strong style="color:var(--accent)">JWT token</strong> in the Authorization header.<br>
+            Navigate the sidebar to access role-specific pages.
+          </p>
+        </div>
+      </div>
+
+      <!-- TOKEN -->
+      <div class="content-panel" id="panel-token">
+        <div class="panel-header">
+          <h1>My JWT Token</h1>
+          <p>This token is sent in the Authorization header for every protected request.</p>
+        </div>
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:0.75rem;">
+          Header format: <code style="color:var(--accent);background:var(--surface2);padding:2px 6px;border-radius:4px;">Authorization: Bearer &lt;token&gt;</code>
+        </p>
+        <div class="token-box" id="token-display">
+          <button class="copy-btn" onclick="copyToken()">Copy</button>
+          <span id="token-text"></span>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.2rem;">
+          <p style="font-size:0.82rem;color:var(--muted);margin-bottom:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Decoded Payload</p>
+          <pre id="token-decoded" style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:var(--accent2);line-height:1.6;"></pre>
+        </div>
+      </div>
+
+      <!-- ADMIN -->
+      <div class="content-panel" id="panel-admin">
+        <div class="panel-header">
+          <h1>Admin Panel</h1>
+          <p>Restricted to <span style="color:var(--admin-color);font-weight:700">Admin</span> role only.</p>
+        </div>
+        <div id="admin-content"></div>
+      </div>
+
+      <!-- MANAGER -->
+      <div class="content-panel" id="panel-manager">
+        <div class="panel-header">
+          <h1>Manager Panel</h1>
+          <p>Restricted to <span style="color:var(--warning);font-weight:700">Manager</span> role only.</p>
+        </div>
+        <div id="manager-content"></div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="content-panel" id="panel-profile">
+        <div class="panel-header">
+          <h1>My Profile</h1>
+          <p>Restricted to <span style="color:var(--accent);font-weight:700">User</span> role only.</p>
+        </div>
+        <div id="profile-content"></div>
+      </div>
+
+    </div><!-- /main-content -->
+  </div><!-- /app-body -->
+</div><!-- /page-app -->
+
+<script>
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+const state = {
+  userId: null,
+  token: null,
+  user: null,
+};
+
+const API = ''; // same origin
+
+// ═══════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showAlert(id, msg, type = 'error') {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = `alert alert-${type} show`;
+}
+
+function hideAlert(id) {
+  const el = document.getElementById(id);
+  el.className = 'alert';
+}
+
+function setLoading(btnId, loading, text = '') {
+  const btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  if (loading) btn.innerHTML = '<span class="spinner"></span> Please wait…';
+  else btn.textContent = text;
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  const res = await fetch(API + path, { ...options, headers });
+  const data = await res.json();
+  return { ok: res.ok, status: res.status, data };
+}
+
+// ═══════════════════════════════════════════════════
+// 1. REGISTER
+// ═══════════════════════════════════════════════════
+async function doRegister() {
+  hideAlert('reg-error');
+  hideAlert('reg-success');
+
+  const body = {
+    name:     document.getElementById('reg-name').value.trim(),
+    email:    document.getElementById('reg-email').value.trim(),
+    username: document.getElementById('reg-username').value.trim(),
+    password: document.getElementById('reg-password').value,
+    role:     document.getElementById('reg-role').value,
+  };
+
+  if (!body.name || !body.email || !body.username || !body.password) {
+    return showAlert('reg-error', 'All fields are required.');
+  }
+
+  setLoading('reg-btn', true);
+  const { ok, data } = await apiFetch('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  setLoading('reg-btn', false, 'Register & Get QR Code');
+
+  if (!ok) {
+    const msg = data.errors ? data.errors.map(e => e.msg).join(' | ') : data.message;
+    return showAlert('reg-error', msg);
+  }
+
+  // Show QR page
+  state.userId = data.userId;
+  document.getElementById('qr-image').src = data.qrCode;
+  document.getElementById('manual-key').textContent = data.manualEntryKey;
+  showPage('page-qr');
+}
+
+// ═══════════════════════════════════════════════════
+// 2. LOGIN (password step)
+// ═══════════════════════════════════════════════════
+async function doLogin() {
+  hideAlert('login-error');
+
+  const body = {
+    emailOrUsername: document.getElementById('login-id').value.trim(),
+    password:        document.getElementById('login-password').value,
+  };
+
+  if (!body.emailOrUsername || !body.password) {
+    return showAlert('login-error', 'Email/username and password are required.');
+  }
+
+  setLoading('login-btn', true);
+  const { ok, data } = await apiFetch('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  setLoading('login-btn', false, 'Continue to 2FA →');
+
+  if (!ok) return showAlert('login-error', data.message);
+
+  state.userId = data.userId;
+  // Clear 2FA inputs and go to 2FA page
+  for (let i = 0; i < 6; i++) document.getElementById(`d${i}`).value = '';
+  showPage('page-2fa');
+  document.getElementById('d0').focus();
+}
+
+// ═══════════════════════════════════════════════════
+// 3. VERIFY 2FA — issues JWT on success
+// ═══════════════════════════════════════════════════
+async function do2FA() {
+  hideAlert('tfa-error');
+
+  const code = Array.from({ length: 6 }, (_, i) => document.getElementById(`d${i}`).value).join('');
+  if (code.length !== 6) return showAlert('tfa-error', 'Enter all 6 digits.');
+
+  setLoading('tfa-btn', true);
+  const { ok, data } = await apiFetch('/api/auth/verify-2fa', {
+    method: 'POST',
+    body: JSON.stringify({ userId: state.userId, token: code }),
+  });
+  setLoading('tfa-btn', false, 'Verify & Login');
+
+  if (!ok) return showAlert('tfa-error', data.message);
+
+  // Store token and user
+  state.token = data.token;
+  state.user  = data.user;
+
+  bootApp();
+}
+
+// ═══════════════════════════════════════════════════
+// 4. BOOT APP (after full auth)
+// ═══════════════════════════════════════════════════
+function bootApp() {
+  const { user, token } = state;
+
+  // Topbar
+  document.getElementById('top-name').textContent = user.name;
+  const badge = document.getElementById('top-role-badge');
+  badge.textContent = user.role;
+  badge.className = `role-badge role-${user.role}`;
+
+  // Dashboard cards
+  document.getElementById('dash-name').textContent = user.name;
+  document.getElementById('dash-role').textContent = user.role.toUpperCase();
+
+  // Token panel
+  document.getElementById('token-text').textContent = token;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    payload.exp = new Date(payload.exp * 1000).toLocaleString();
+    payload.iat = new Date(payload.iat * 1000).toLocaleString();
+    document.getElementById('token-decoded').textContent = JSON.stringify(payload, null, 2);
+  } catch(e) {}
+
+  showPage('page-app');
+  switchPanel('panel-dashboard');
+}
+
+// ═══════════════════════════════════════════════════
+// 5. PANEL SWITCHING + ROLE-PROTECTED FETCHES
+// ═══════════════════════════════════════════════════
+async function switchPanel(panelId) {
+  document.querySelectorAll('.content-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(panelId).classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const navMap = {
+    'panel-dashboard': 'nav-dashboard',
+    'panel-token':     'nav-token',
+    'panel-admin':     'nav-admin',
+    'panel-manager':   'nav-manager',
+    'panel-profile':   'nav-profile',
+  };
+  const navEl = document.getElementById(navMap[panelId]);
+  if (navEl) navEl.classList.add('active');
+
+  if (panelId === 'panel-admin')   await loadAdmin();
+  if (panelId === 'panel-manager') await loadManager();
+  if (panelId === 'panel-profile') await loadProfile();
+}
+
+// ── /api/admin (admin only) ──────────────────────
+async function loadAdmin() {
+  const { ok, data } = await apiFetch('/api/admin');
+  const container = document.getElementById('admin-content');
+
+  if (!ok) {
+    container.innerHTML = accessDeniedHTML(data.message);
+    return;
+  }
+
+  const { stats, allUsers } = data;
+  container.innerHTML = `
+    <div class="cards-grid">
+      <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value" style="color:var(--accent)">${stats.totalUsers}</div></div>
+      <div class="stat-card"><div class="stat-label">Admins</div><div class="stat-value" style="color:var(--admin-color)">${stats.admins}</div></div>
+      <div class="stat-card"><div class="stat-label">Managers</div><div class="stat-value" style="color:var(--warning)">${stats.managers}</div></div>
+      <div class="stat-card"><div class="stat-label">Users</div><div class="stat-value" style="color:var(--user-color)">${stats.users}</div></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Username</th><th>Role</th><th>2FA</th><th>Joined</th></tr></thead>
+        <tbody>
+          ${allUsers.map(u => `
+            <tr>
+              <td style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--muted)">${u.id}</td>
+              <td>${u.name}</td>
+              <td style="color:var(--muted)">${u.email}</td>
+              <td>${u.username}</td>
+              <td><span class="role-badge role-${u.role}">${u.role}</span></td>
+              <td>${u.twoFactorEnabled ? '✅' : '⏳'}</td>
+              <td style="color:var(--muted);font-size:0.8rem">${new Date(u.createdAt).toLocaleDateString()}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// ── /api/manager (manager only) ─────────────────
+async function loadManager() {
+  const { ok, data } = await apiFetch('/api/manager');
+  const container = document.getElementById('manager-content');
+
+  if (!ok) {
+    container.innerHTML = accessDeniedHTML(data.message);
+    return;
+  }
+
+  const { managedUsers } = data;
+  container.innerHTML = `
+    <p style="color:var(--muted);font-size:0.88rem;margin-bottom:1rem;">
+      As a Manager, you can view all regular users.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Username</th><th>2FA Active</th><th>Joined</th></tr></thead>
+        <tbody>
+          ${managedUsers.length === 0
+            ? '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">No regular users yet.</td></tr>'
+            : managedUsers.map(u => `
+              <tr>
+                <td>${u.name}</td>
+                <td style="color:var(--muted)">${u.email}</td>
+                <td>${u.username}</td>
+                <td>${u.twoFactorEnabled ? '✅ Yes' : '⏳ Pending'}</td>
+                <td style="color:var(--muted);font-size:0.8rem">${new Date(u.createdAt).toLocaleDateString()}</td>
+              </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// ── /api/profile (user only) ─────────────────────
+async function loadProfile() {
+  const { ok, data } = await apiFetch('/api/profile');
+  const container = document.getElementById('profile-content');
+
+  if (!ok) {
+    container.innerHTML = accessDeniedHTML(data.message);
+    return;
+  }
+
+  const u = data.profile;
+  container.innerHTML = `
+    <div class="profile-card">
+      <div class="profile-avatar">${u.name.charAt(0).toUpperCase()}</div>
+      <div class="profile-field"><span class="field-label">Full Name</span><span class="field-value">${u.name}</span></div>
+      <div class="profile-field"><span class="field-label">Email</span><span class="field-value">${u.email}</span></div>
+      <div class="profile-field"><span class="field-label">Username</span><span class="field-value">@${u.username}</span></div>
+      <div class="profile-field"><span class="field-label">Role</span><span class="field-value"><span class="role-badge role-${u.role}">${u.role}</span></span></div>
+      <div class="profile-field"><span class="field-label">2FA Status</span><span class="field-value" style="color:var(--accent)">${u.twoFactorEnabled ? '✅ Active' : '⏳ Pending'}</span></div>
+      <div class="profile-field"><span class="field-label">Member Since</span><span class="field-value">${new Date(u.createdAt).toLocaleDateString()}</span></div>
+    </div>`;
+}
+
+// ── Access Denied HTML ────────────────────────────
+function accessDeniedHTML(msg) {
+  return `<div class="access-denied">
+    <div class="big-icon">🚫</div>
+    <h2>Access Denied</h2>
+    <p>${msg || 'You do not have permission to view this page.'}</p>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// 6. HELPERS
+// ═══════════════════════════════════════════════════
+function nextDigit(i) {
+  const val = document.getElementById(`d${i}`).value;
+  if (val && i < 5) document.getElementById(`d${i + 1}`).focus();
+}
+
+function copyToken() {
+  navigator.clipboard.writeText(state.token);
+  const btn = document.querySelector('.copy-btn');
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = 'Copy', 2000);
+}
+
+function doLogout() {
+  state.token = null;
+  state.user  = null;
+  state.userId = null;
+  document.getElementById('login-id').value = '';
+  document.getElementById('login-password').value = '';
+  showPage('page-login');
+}
+</script>
+</body>
+</html>
